@@ -12,7 +12,8 @@ window.HuceStorage = (function () {
       learnedCards: [],      // [fcId, ...]
       masteredQuestions: [], // [qId, ...]
       fontSize: "md",        // "sm" | "md" | "lg"
-      effectsEnabled: true
+      effectsEnabled: true,
+      autoNext: false
     };
   }
 
@@ -130,6 +131,10 @@ window.HuceStorage = (function () {
     return update((s) => { s.effectsEnabled = Boolean(enabled); });
   }
 
+  function setAutoNext(enabled) {
+    return update((s) => { s.autoNext = Boolean(enabled); });
+  }
+
   function exportJson() {
     const state = load();
     const payload = {
@@ -167,6 +172,7 @@ window.HuceStorage = (function () {
       if (src.draft && typeof src.draft === "object") next.draft = src.draft;
       if (["sm", "md", "lg"].includes(src.fontSize)) next.fontSize = src.fontSize;
       if (typeof src.effectsEnabled === "boolean") next.effectsEnabled = src.effectsEnabled;
+      if (typeof src.autoNext === "boolean") next.autoNext = src.autoNext;
       save(next);
       return { ok: true, message: "Đã khôi phục dữ liệu học tập thành công!" };
     } catch (_) {
@@ -194,6 +200,7 @@ window.HuceStorage = (function () {
     resetLearnedCards,
     setFontSize,
     setEffectsEnabled,
+    setAutoNext,
     exportJson,
     importJson,
     clearAll

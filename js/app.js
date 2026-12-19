@@ -55,6 +55,8 @@
   let session = null; // { mode, title, deckKey, questionIds, optionOrderMap, answers, selfGrades, shortInputs, currentIndex, remainingSec, startedAt, finishedAt, reviewFilter, omrChapter, searchQuery, wsChapter, trapOnly, drawerOpen, streak, gradedOnce }
   let timerHandle = null;
   let toastHandle = null;
+  let autoNextHandle = null;
+  let suppressFcClickUntil = 0;
   let noteTargetId = null;
   let lastNavDir = "pop"; // "next" | "prev" | "pop" | "none"
   let lastFeedback = null; // { qId, origKey, isCorrect }
@@ -116,10 +118,33 @@
     toastHandle = setTimeout(() => el.classList.add("hidden"), 2400);
   }
 
+  function haptic(pattern) {
+    try {
+      if (navigator && typeof navigator.vibrate === "function") navigator.vibrate(pattern);
+    } catch (_) {}
+  }
+
+  function clearAutoNext() {
+    if (autoNextHandle) {
+      clearTimeout(autoNextHandle);
+      autoNextHandle = null;
+    }
+  }
+
+  function syncAutoNextBtn() {
+    const btn = $("btn-ws-autonext");
+    if (!btn) return;
+    const on = Boolean(Storage.load().autoNext);
+    btn.classList.toggle("is-active-auto", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.textContent = on ? "Tự chuyển: Bật" : "Tự chuyển";
+  }
+
   function switchView(viewId) {
     document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
     $(viewId).classList.add("active");
     if (viewId !== "view-exam") {
+      clearAutoNext();
       stopTimer();
       closeMobileOmr();
     }
@@ -207,6 +232,7 @@
       shortInputs: session.shortInputs,
       currentIndex: session.currentIndex,
       remainingSec: session.remainingSec,
+      totalSec: session.totalSec || 0,
       startedAt: session.startedAt
     });
   }
@@ -331,6 +357,7 @@
       shortInputs: {},
       currentIndex: Math.max(0, Math.min(initialIndex || 0, finalIds.length - 1)),
       remainingSec: mode === "exam" ? Math.max(60, Math.round(minutes * 60)) : 0,
+      totalSec: mode === "exam" ? Math.max(60, Math.round(minutes * 60)) : 0,
       startedAt: Date.now(),
       finishedAt: null,
       reviewFilter: "all",
@@ -372,6 +399,7 @@
       shortInputs: d.shortInputs || {},
       currentIndex: Math.min(d.currentIndex || 0, d.questionIds.length - 1),
       remainingSec: d.remainingSec || 0,
+      totalSec: d.totalSec || d.remainingSec || 0,
       startedAt: d.startedAt || Date.now(),
       finishedAt: null,
       reviewFilter: "all",
@@ -394,13 +422,16 @@
   }
 
   function startDeck(deckKey, mode) {
+    const isExam = mode === "exam";
     if (deckKey === "all") {
       startSession({
         mode,
-        title: "Toàn bộ ngân hàng HUCE (249 câu)",
+        title: `Toàn bộ ngân hàng HUCE (${ALL_QUESTIONS.length} câu)`,
         deckKey: "all",
         questionIds: ALL_QUESTIONS.map((q) => q.id),
-        minutes: 90
+        minutes: 90,
+        shuffleQ: isExam,
+        shuffleOpt: isExam
       });
       return;
     }
@@ -412,15 +443,69 @@
       title: deck ? deck.title : deckKey,
       deckKey,
       questionIds: qs.map((q) => q.id),
-      minutes: deck ? deck.examMinutes : 30
+      minutes: deck ? deck.examMinutes : 30,
+      shuffleQ: isExam,
+      shuffleOpt: isExam
     });
+  }
+
+  function startRealExam(presetKey) {
+    const chapters = ["C1", "C2", "C3", "C4"];
+    const mcqPool = ALL_QUESTIONS.filter((q) => q.type === "mcq");
+    if (presetKey === "std40" || presetKey === "adv60") {
+      const perCh = presetKey === "std40" ? 10 : 15;
+      const mins = presetKey === "std40" ? 45 : 60;
+      const label = presetKey === "std40" ? "Đề chuẩn (40 câu)" : "Đề tổng quát (60 câu)";
+      const picked = [];
+      chapters.forEach((ch) => {
+        const pool = shuffleArr(mcqPool.filter((q) => q.chapter === ch));
+        picked.push(...pool.slice(0, perCh).map((q) => q.id));
+      });
+      startSession({
+        mode: "exam",
+        title: `Thi thật Toàn môn — ${label}`,
+        deckKey: presetKey,
+        questionIds: picked,
+        minutes: mins,
+        shuffleQ: true,
+        shuffleOpt: true
+      });
+      return;
+    }
+    if (presetKey === "full226") {
+      startSession({
+        mode: "exam",
+        title: `Thi thật Tổng lực Toàn môn (${mcqPool.length} câu)`,
+        deckKey: "full226",
+        questionIds: mcqPool.map((q) => q.id),
+        minutes: 120,
+        shuffleQ: true,
+        shuffleOpt: true
+      });
+      return;
+    }
+    if (chapters.includes(presetKey)) {
+      const deck = DECKS.find((d) => d.key === presetKey);
+      const qs = mcqPool.filter((q) => q.chapter === presetKey);
+      startSession({
+        mode: "exam",
+        title: `Thi thật ${deck ? deck.title : presetKey} (${qs.length} câu)`,
+        deckKey: `real_${presetKey}`,
+        questionIds: qs.map((q) => q.id),
+        minutes: deck ? deck.examMinutes : 30,
+        shuffleQ: true,
+        shuffleOpt: true
+      });
+    }
   }
 
   // ==================== WORKSPACE RENDER ====================
   function syncWorkspaceChrome() {
     if (!session) return;
     const viewEl = $("view-exam");
+    const isExam = session.mode === "exam";
     viewEl.classList.toggle("is-study", session.mode === "study");
+    viewEl.classList.toggle("is-exam", isExam);
 
     $("exam-title").textContent = session.title;
     const badge = $("exam-mode-badge");
@@ -428,16 +513,24 @@
     badge.className = "badge " + (
       session.mode === "study" || session.mode === "review"
         ? "badge-green"
-        : session.mode === "exam"
+        : isExam
           ? "badge-amber"
           : ""
     );
 
-    const showSubmit = session.mode === "exam" || session.mode === "practice";
+    const showSubmit = isExam || session.mode === "practice";
     $("btn-submit-exam").classList.toggle("hidden", !showSubmit);
     $("btn-show-summary").classList.toggle("hidden", session.mode !== "review");
     $("review-filter-bar").classList.toggle("hidden", session.mode !== "review");
-    $("exam-timer").classList.toggle("hidden", session.mode !== "exam");
+    $("exam-timer").classList.toggle("hidden", !isExam);
+    $("exam-time-bar").classList.toggle("hidden", !isExam);
+    $("btn-exam-fullscreen").classList.toggle("hidden", !isExam);
+    $("exam-lock-notice").classList.toggle("hidden", !isExam);
+    const autoBtn = $("btn-ws-autonext");
+    if (autoBtn) {
+      autoBtn.classList.toggle("hidden", !(isExam || session.mode === "practice"));
+      syncAutoNextBtn();
+    }
 
     const streakEl = $("streak-badge");
     if (streakEl) {
@@ -471,8 +564,19 @@
     }
   }
 
+  function resetMobileFilterToggle() {
+    const tb = document.querySelector(".viewer-toolbar");
+    const btn = $("btn-toggle-ws-filters");
+    if (tb) tb.classList.remove("filters-open");
+    if (btn) {
+      btn.setAttribute("aria-expanded", "false");
+      btn.classList.remove("is-active-filter");
+    }
+  }
+
   function openWorkspace() {
     switchView("view-exam");
+    resetMobileFilterToggle();
     syncWorkspaceChrome();
     syncMobileOmrA11y();
 
@@ -512,6 +616,14 @@
     const el = $("exam-timer");
     el.textContent = formatTime(session.remainingSec);
     el.classList.toggle("warn", session.remainingSec <= 120);
+    const barFill = $("exam-time-bar-fill");
+    if (barFill) {
+      const denom = Math.max(1, session.totalSec || session.remainingSec || 1);
+      const pct = Math.max(0, Math.min(100, (session.remainingSec / denom) * 100));
+      barFill.style.width = `${pct.toFixed(2)}%`;
+      barFill.classList.toggle("warn", session.remainingSec <= 300 && session.remainingSec > 120);
+      barFill.classList.toggle("danger", session.remainingSec <= 120);
+    }
   }
 
   function renderWorkspace() {
@@ -549,7 +661,7 @@
       $("btn-prev-q").disabled = true;
       $("btn-next-q").disabled = true;
       $("page-exp-drawer").classList.add("hidden");
-      $("mobile-quick-opts").innerHTML = "";
+      if ($("mobile-quick-opts")) $("mobile-quick-opts").innerHTML = "";
       renderOmr(filteredIds);
       return;
     }
@@ -643,8 +755,8 @@
             <span class="q-id-pill">#${origIdx} · ${esc(q.id)}</span>
             <span class="badge">${esc(q.chapter)}</span>
             <span class="badge badge-gray">${esc(q.sourceLabel)}</span>
-            ${q.trapNote ? `<span class="badge">Bẫy AI</span>` : ""}
-            ${q.quirkNote ? `<span class="badge badge-amber">Dị bản đề</span>` : ""}
+            ${session.mode !== "exam" && q.trapNote ? `<span class="badge">Bẫy AI</span>` : ""}
+            ${session.mode !== "exam" && q.quirkNote ? `<span class="badge badge-amber">Dị bản đề</span>` : ""}
           </div>
           <div class="q-tools">
             <button type="button" id="btn-card-flag" class="icon-btn ${isFlagged ? "flagged" : ""}" title="Cắm cờ (F)">${isFlagged ? "⚑ Đã cắm cờ" : "⚐ Cắm cờ"}</button>
@@ -722,9 +834,11 @@
     const q = Q_MAP[qId];
     if (!q || q.type !== "mcq") return;
 
+    clearAutoNext();
     session.answers[qId] = origKey;
+    let isCorrect = false;
     if (session.mode === "practice") {
-      const isCorrect = origKey === q.correctKey;
+      isCorrect = origKey === q.correctKey;
       const firstTry = !session.gradedOnce || !session.gradedOnce[qId];
       if (!session.gradedOnce) session.gradedOnce = {};
       session.gradedOnce[qId] = true;
@@ -732,16 +846,35 @@
       if (isCorrect) {
         Storage.markMastered(qId);
         if (firstTry) session.streak = (session.streak || 0) + 1;
+        haptic([14, 24, 14]);
       } else {
         Storage.recordMistake(qId);
         session.streak = 0;
+        haptic([35, 30, 35]);
       }
       lastFeedback = { qId, origKey, isCorrect };
       session.drawerOpen = true;
+    } else {
+      haptic(12);
     }
     lastNavDir = "none";
     persistDraft();
     renderWorkspace();
+
+    if (Storage.load().autoNext) {
+      const shouldAuto = session.mode === "exam" || (session.mode === "practice" && isCorrect);
+      if (shouldAuto) {
+        const delay = session.mode === "exam" ? 420 : 900;
+        autoNextHandle = setTimeout(() => {
+          autoNextHandle = null;
+          if (!session || !$("view-exam").classList.contains("active")) return;
+          const ids = getFilteredIds(session);
+          if (ids[session.currentIndex] === qId && session.currentIndex < ids.length - 1) {
+            stepQuestion(1);
+          }
+        }, delay);
+      }
+    }
   }
 
   function gradeShort(qId, grade) {
@@ -845,12 +978,13 @@
       }
 
       const flagMark = st.flags.includes(id) ? `<span class="omr-chip-flag">⚑</span>` : "";
-      const trapMark = q.trapNote || q.quirkNote ? `<span class="omr-chip-trap">•</span>` : "";
+      const trapMark = session.mode !== "exam" && (q.trapNote || q.quirkNote) ? `<span class="omr-chip-trap">•</span>` : "";
       return `<button type="button" class="${cls.join(" ")}" data-jump-idx="${fIdx}">${origNum}${flagMark}${trapMark}</button>`;
     }).join("");
 
     listEl.querySelectorAll("[data-jump-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        clearAutoNext();
         const nextIdx = Number(btn.getAttribute("data-jump-idx"));
         lastNavDir = nextIdx > session.currentIndex ? "next" : nextIdx < session.currentIndex ? "prev" : "none";
         session.currentIndex = nextIdx;
@@ -866,12 +1000,13 @@
 
   function renderMobileQuickBar(q, qId, isFlagged, showSolution) {
     const filteredIds = getFilteredIds(session);
-    $("mobile-current-q-label").textContent = `${session.currentIndex + 1}`;
+    $("mobile-current-q-label").textContent = `Câu ${session.currentIndex + 1}`;
     $("btn-mobile-q-prev").disabled = session.currentIndex <= 0;
     $("btn-mobile-q-next").disabled = session.currentIndex >= filteredIds.length - 1;
     $("btn-mobile-q-flag").classList.toggle("flagged", isFlagged);
 
     const optsEl = $("mobile-quick-opts");
+    if (!optsEl) return;
     if (q.type === "short") {
       optsEl.innerHTML = `<button type="button" class="opt-btn" id="btn-mobile-reveal">Hiện ĐÁ</button>`;
       $("btn-mobile-reveal").addEventListener("click", () => {
@@ -908,11 +1043,13 @@
     $("ws-search-input").value = "";
     $("ws-chapter-filter").value = "all";
     $("btn-ws-trap-filter").classList.remove("is-active-filter");
+    resetMobileFilterToggle();
     renderWorkspace();
   }
 
   function stepQuestion(delta) {
     if (!session) return;
+    clearAutoNext();
     const ids = getFilteredIds(session);
     if (!ids.length) return;
     const next = Math.max(0, Math.min(ids.length - 1, session.currentIndex + delta));
@@ -946,6 +1083,7 @@
 
   function submitSession() {
     if (!session) return;
+    clearAutoNext();
     stopTimer();
     const total = session.questionIds.length;
     let correct = 0;
@@ -991,6 +1129,23 @@
     $("res-wrong-raw").textContent = `Sai: ${wrong} · Bỏ trống: ${skipped}`;
     $("res-duration").textContent = formatTime(durationSec);
     $("res-mode-label").textContent = MODE_LABELS[submittedMode] || submittedMode;
+
+    const gradeBanner = $("res-grade-banner");
+    if (gradeBanner) {
+      let letter = "F";
+      let desc = "Chưa đạt — cần ôn lại";
+      let cls = "grade-fail";
+      if (score10 >= 8.5) { letter = "A"; desc = "Xuất sắc"; cls = "grade-great"; }
+      else if (score10 >= 8.0) { letter = "B+"; desc = "Giỏi"; cls = "grade-great"; }
+      else if (score10 >= 7.0) { letter = "B"; desc = "Khá giỏi"; cls = "grade-pass"; }
+      else if (score10 >= 6.5) { letter = "C+"; desc = "Khá"; cls = "grade-pass"; }
+      else if (score10 >= 5.5) { letter = "C"; desc = "Trung bình khá"; cls = "grade-pass"; }
+      else if (score10 >= 5.0) { letter = "D+"; desc = "Đạt"; cls = "grade-pass"; }
+      else if (score10 >= 4.0) { letter = "D"; desc = "Đạt (Trung bình yếu)"; cls = "grade-pass"; }
+      const status = score10 >= 4.0 ? "ĐẠT" : "CHƯA ĐẠT";
+      gradeBanner.className = `res-grade-banner ${cls}`;
+      gradeBanner.textContent = `${status} · Điểm chữ: ${letter} (${desc})`;
+    }
 
     $("res-chapter-tbody").innerHTML = ["C1", "C2", "C3", "C4"]
       .filter((ch) => chStats[ch])
@@ -1364,8 +1519,39 @@
       renderMistakes();
       switchView("view-mistakes");
     });
+    $("btn-open-real-exam").addEventListener("click", () => openModal("modal-real-exam"));
     $("btn-study-all").addEventListener("click", () => startDeck("all", "study"));
     $("btn-open-stats").addEventListener("click", () => openModal("modal-stats"));
+
+    // Real-exam modal preset & chapter triggers
+    $("modal-real-exam").addEventListener("click", (e) => {
+      const pBtn = e.target.closest("[data-real-preset]");
+      if (pBtn) {
+        closeModal("modal-real-exam");
+        startRealExam(pBtn.getAttribute("data-real-preset"));
+        return;
+      }
+      const cBtn = e.target.closest("[data-real-ch]");
+      if (cBtn) {
+        closeModal("modal-real-exam");
+        startRealExam(cBtn.getAttribute("data-real-ch"));
+      }
+    });
+    $("btn-real-to-custom").addEventListener("click", () => {
+      closeModal("modal-real-exam");
+      openModal("modal-builder");
+    });
+
+    // Safe fullscreen toggle for real exam
+    $("btn-exam-fullscreen").addEventListener("click", () => {
+      try {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen && document.exitFullscreen().catch(() => {});
+        }
+      } catch (_) {}
+    });
 
     // Resume / Discard
     $("btn-resume-draft").addEventListener("click", resumeDraft);
@@ -1471,6 +1657,22 @@
 
     // Workspace header & controls
     $("btn-exit-exam").addEventListener("click", () => {
+      if (session && session.mode === "exam") {
+        openConfirmModal(
+          "Rời phòng thi?",
+          `Bạn đang trong phòng thi (còn ${formatTime(session.remainingSec)}). Thoát ra hệ thống sẽ lưu nháp để bạn quay lại thi tiếp. Bạn muốn thoát?`,
+          () => {
+            persistDraft();
+            closeMobileOmr();
+            if (document.fullscreenElement) {
+              try { document.exitFullscreen().catch(() => {}); } catch (_) {}
+            }
+            renderDashboard();
+            switchView("view-dashboard");
+          }
+        );
+        return;
+      }
       persistDraft();
       closeMobileOmr();
       renderDashboard();
@@ -1519,6 +1721,25 @@
       $("btn-ws-trap-filter").classList.toggle("is-active-filter", session.trapOnly);
       session.currentIndex = 0;
       renderWorkspace();
+    });
+    const toggleFiltersBtn = $("btn-toggle-ws-filters");
+    if (toggleFiltersBtn) {
+      toggleFiltersBtn.addEventListener("click", () => {
+        const tb = document.querySelector(".viewer-toolbar");
+        if (!tb) return;
+        const open = tb.classList.toggle("filters-open");
+        toggleFiltersBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        toggleFiltersBtn.classList.toggle("is-active-filter", open);
+        if (open) setTimeout(() => $("ws-search-input").focus(), 40);
+      });
+    }
+    $("btn-ws-autonext").addEventListener("click", () => {
+      const next = !Boolean(Storage.load().autoNext);
+      Storage.setAutoNext(next);
+      syncAutoNextBtn();
+      clearAutoNext();
+      showToast(next ? "Đã bật tự chuyển câu (thi thử & khi làm đúng)." : "Đã tắt tự chuyển câu.");
+      haptic(10);
     });
     $("btn-clear-ws-filters").addEventListener("click", clearWsFilters);
     $("ws-font-size").addEventListener("change", (e) => {
@@ -1590,7 +1811,12 @@
       buildFlashcardDeck(false);
       showToast("Đã đặt lại trạng thái thẻ đã thuộc.");
     });
-    const doFlip = () => { if (!fcDeck.length) return; fcFlipped = !fcFlipped; renderFlashcard(); };
+    const doFlip = () => {
+      if (!fcDeck.length || Date.now() < suppressFcClickUntil) return;
+      fcFlipped = !fcFlipped;
+      haptic(10);
+      renderFlashcard();
+    };
     $("flashcard").addEventListener("click", doFlip);
     $("flashcard").addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); doFlip(); }
@@ -1654,7 +1880,7 @@
     // Global keyboard shortcuts (guarded against inputs/textareas/selects)
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        ["modal-stats", "modal-confirm", "modal-note", "modal-builder", "modal-result"].forEach((id) => {
+        ["modal-real-exam", "modal-stats", "modal-confirm", "modal-note", "modal-builder", "modal-result"].forEach((id) => {
           if (!$(id).classList.contains("hidden")) {
             if (id === "modal-confirm") pendingConfirmAction = null;
             closeModal(id);
@@ -1665,7 +1891,7 @@
       }
       if (e.target && e.target.closest("input, textarea, select")) return;
       if (e.code === "Space" && e.target && e.target.closest("button, a")) return;
-      if (!$("modal-note").classList.contains("hidden") || !$("modal-builder").classList.contains("hidden") || !$("modal-confirm").classList.contains("hidden") || !$("modal-stats").classList.contains("hidden")) return;
+      if (!$("modal-real-exam").classList.contains("hidden") || !$("modal-note").classList.contains("hidden") || !$("modal-builder").classList.contains("hidden") || !$("modal-confirm").classList.contains("hidden") || !$("modal-stats").classList.contains("hidden")) return;
 
       if ($("view-flashcard").classList.contains("active")) {
         if (e.code === "Space") { e.preventDefault(); doFlip(); }
@@ -1712,12 +1938,182 @@
     });
   }
 
+  // ==================== TOUCH SWIPE GESTURES ====================
+  function initTouchGestures() {
+    const anyModalOpen = () =>
+      ["modal-real-exam", "modal-stats", "modal-confirm", "modal-note", "modal-builder", "modal-result"]
+        .some((id) => !$(id).classList.contains("hidden"));
+
+    // 1. Swipe left/right on Question card to switch questions
+    const qScroll = $("question-scroll");
+    const hintPill = $("swipe-hint-pill");
+    if (qScroll) {
+      let sx = 0, sy = 0, st = 0, tracking = false, locked = false;
+      const getCard = () => qScroll.querySelector(".question-card");
+      const resetSwipe = () => {
+        const card = getCard();
+        if (card) {
+          card.style.transition = "transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)";
+          card.style.transform = "";
+          setTimeout(() => { if (card.style) card.style.transition = ""; }, 220);
+        }
+        if (hintPill) hintPill.classList.add("hidden");
+        tracking = false;
+        locked = false;
+      };
+
+      qScroll.addEventListener("touchstart", (e) => {
+        if (!session || anyModalOpen() || e.touches.length !== 1) return;
+        if (e.target && e.target.closest("input, textarea, select")) return;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+        st = Date.now();
+        tracking = true;
+        locked = false;
+      }, { passive: true });
+
+      qScroll.addEventListener("touchmove", (e) => {
+        if (!tracking || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - sx;
+        const dy = e.touches[0].clientY - sy;
+        if (!locked) {
+          if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+            tracking = false;
+            return;
+          }
+          if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+            locked = true;
+          } else {
+            return;
+          }
+        }
+        const ids = getFilteredIds(session);
+        const canPrev = session.currentIndex > 0;
+        const canNext = session.currentIndex < ids.length - 1;
+        const allowed = (dx > 0 && canPrev) || (dx < 0 && canNext);
+        const clamped = Math.max(-68, Math.min(68, allowed ? dx * 0.65 : dx * 0.2));
+        const card = getCard();
+        if (card) {
+          card.style.transition = "none";
+          card.style.transform = `translateX(${clamped.toFixed(1)}px)`;
+        }
+        if (hintPill) {
+          if (dx < -28 && canNext) {
+            hintPill.textContent = "Câu tiếp ›";
+            hintPill.classList.remove("hidden");
+          } else if (dx > 28 && canPrev) {
+            hintPill.textContent = "‹ Câu trước";
+            hintPill.classList.remove("hidden");
+          } else {
+            hintPill.classList.add("hidden");
+          }
+        }
+      }, { passive: true });
+
+      qScroll.addEventListener("touchend", (e) => {
+        if (!tracking || !e.changedTouches || !e.changedTouches.length) {
+          if (locked) resetSwipe();
+          return;
+        }
+        const dx = e.changedTouches[0].clientX - sx;
+        const dy = e.changedTouches[0].clientY - sy;
+        const dt = Date.now() - st;
+        const wasLocked = locked;
+        resetSwipe();
+        if (!wasLocked && !(Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5)) return;
+        const fast = Math.abs(dx) >= 34 && dt < 240;
+        if (Math.abs(dx) >= 54 || fast) {
+          if (dx < 0) {
+            haptic(10);
+            stepQuestion(1);
+          } else {
+            haptic(10);
+            stepQuestion(-1);
+          }
+        }
+      }, { passive: true });
+      qScroll.addEventListener("touchcancel", resetSwipe, { passive: true });
+    }
+
+    // 2. Swipe left/right to navigate 3D Flashcards; swipe up to mark learned
+    const fcEl = $("flashcard");
+    if (fcEl) {
+      let fx0 = 0, fy0 = 0, fActive = false;
+      fcEl.addEventListener("touchstart", (e) => {
+        if (!fcDeck.length || e.touches.length !== 1) return;
+        fx0 = e.touches[0].clientX;
+        fy0 = e.touches[0].clientY;
+        fActive = true;
+      }, { passive: true });
+      fcEl.addEventListener("touchend", (e) => {
+        if (!fActive || !e.changedTouches || !e.changedTouches.length) return;
+        fActive = false;
+        const dx = e.changedTouches[0].clientX - fx0;
+        const dy = e.changedTouches[0].clientY - fy0;
+        if (Math.abs(dx) >= 52 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          suppressFcClickUntil = Date.now() + 320;
+          if (dx < 0 && fcIndex < fcDeck.length - 1) {
+            fcIndex++;
+            fcFlipped = false;
+            lastFcNavDir = "next";
+            haptic(10);
+            renderFlashcard();
+          } else if (dx > 0 && fcIndex > 0) {
+            fcIndex--;
+            fcFlipped = false;
+            lastFcNavDir = "prev";
+            haptic(10);
+            renderFlashcard();
+          }
+        } else if (dy <= -65 && Math.abs(dy) > Math.abs(dx) * 1.4 && fcDeck.length) {
+          suppressFcClickUntil = Date.now() + 320;
+          const isL = Storage.toggleLearnedCard(fcDeck[fcIndex].id);
+          if (isL && Fx) {
+            Fx.burstSparkles($("btn-fc-learned"), "green");
+            Fx.floatPopup($("btn-fc-learned"), "✓ Đã thuộc!", "green");
+          }
+          haptic([15, 28, 18]);
+          showToast(isL ? "Đã đánh dấu đã thuộc!" : "Đã bỏ đánh dấu đã thuộc.");
+          renderFlashcard();
+        }
+      }, { passive: true });
+    }
+
+    // 3. Swipe down on OMR bottom sheet to close
+    const paneRight = $("pane-right");
+    const omrList = $("omr-list");
+    if (paneRight) {
+      let oy0 = 0, ox0 = 0, oActive = false;
+      paneRight.addEventListener("touchstart", (e) => {
+        if (window.innerWidth > 960 || !paneRight.classList.contains("open") || e.touches.length !== 1) return;
+        const onHead = e.target && e.target.closest(".omr-drawer-head, .omr-legend");
+        const atTop = omrList && omrList.scrollTop <= 0;
+        if (!onHead && !atTop) return;
+        ox0 = e.touches[0].clientX;
+        oy0 = e.touches[0].clientY;
+        oActive = true;
+      }, { passive: true });
+      paneRight.addEventListener("touchend", (e) => {
+        if (!oActive || !e.changedTouches || !e.changedTouches.length) return;
+        oActive = false;
+        const dx = e.changedTouches[0].clientX - ox0;
+        const dy = e.changedTouches[0].clientY - oy0;
+        if (dy >= 65 && Math.abs(dy) > Math.abs(dx) * 1.3) {
+          haptic(10);
+          closeMobileOmr();
+        }
+      }, { passive: true });
+    }
+  }
+
   // ==================== INIT ====================
   bindEvents();
+  initTouchGestures();
   if (Fx) {
     Fx.initGlobalRipple();
     Fx.initHeroCanvas("hero-fx-canvas");
   }
   syncMobileOmrA11y();
+  syncAutoNextBtn();
   renderDashboard();
 })();
