@@ -57,6 +57,7 @@
   let toastHandle = null;
   let autoNextHandle = null;
   let suppressFcClickUntil = 0;
+  let handlingPopState = false;
   let noteTargetId = null;
   let lastNavDir = "pop"; // "next" | "prev" | "pop" | "none"
   let lastFeedback = null; // { qId, origKey, isCorrect }
@@ -140,9 +141,21 @@
     btn.textContent = on ? "Tự chuyển: Bật" : "Tự chuyển";
   }
 
+  function pushHistoryGuard(tag) {
+    if (handlingPopState) return;
+    try {
+      history.pushState({ huceGuard: tag || "ui", ts: Date.now() }, "");
+    } catch (_) {}
+  }
+
   function switchView(viewId) {
+    const prevActive = document.querySelector(".view.active");
+    const prevId = prevActive ? prevActive.id : "view-dashboard";
     document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
     $(viewId).classList.add("active");
+    if (viewId !== "view-dashboard" && prevId !== viewId) {
+      pushHistoryGuard(viewId);
+    }
     if (viewId !== "view-exam") {
       clearAutoNext();
       stopTimer();
@@ -161,7 +174,13 @@
     openModal("modal-confirm");
   }
 
-  function openModal(id) { $(id).classList.remove("hidden"); }
+  function openModal(id) {
+    const el = $(id);
+    if (!el) return;
+    const wasHidden = el.classList.contains("hidden");
+    el.classList.remove("hidden");
+    if (wasHidden) pushHistoryGuard(id);
+  }
   function closeModal(id) { $(id).classList.add("hidden"); }
 
   function getOrderedOptions(q, sess) {
@@ -422,7 +441,6 @@
   }
 
   function startDeck(deckKey, mode) {
-    const isExam = mode === "exam";
     if (deckKey === "all") {
       startSession({
         mode,
@@ -430,8 +448,8 @@
         deckKey: "all",
         questionIds: ALL_QUESTIONS.map((q) => q.id),
         minutes: 90,
-        shuffleQ: isExam,
-        shuffleOpt: isExam
+        shuffleQ: true,
+        shuffleOpt: true
       });
       return;
     }
@@ -444,8 +462,8 @@
       deckKey,
       questionIds: qs.map((q) => q.id),
       minutes: deck ? deck.examMinutes : 30,
-      shuffleQ: isExam,
-      shuffleOpt: isExam
+      shuffleQ: true,
+      shuffleOpt: true
     });
   }
 
@@ -1185,9 +1203,12 @@
   }
 
   function openMobileOmr() {
-    $("pane-right").classList.add("open");
+    const pane = $("pane-right");
+    const wasOpen = pane && pane.classList.contains("open");
+    if (pane) pane.classList.add("open");
     $("mobile-omr-backdrop").classList.remove("hidden");
     syncMobileOmrA11y();
+    if (!wasOpen) pushHistoryGuard("omr-drawer");
   }
   function closeMobileOmr() {
     const pane = $("pane-right");
@@ -1578,7 +1599,9 @@
         mode: "practice",
         title: CH_NAMES[ch],
         deckKey: ch,
-        questionIds: ALL_QUESTIONS.filter((q) => q.chapter === ch).map((q) => q.id)
+        questionIds: ALL_QUESTIONS.filter((q) => q.chapter === ch).map((q) => q.id),
+        shuffleQ: true,
+        shuffleOpt: true
       });
     });
 
@@ -1850,7 +1873,8 @@
         title: "Săn Bẫy AI & Dị bản HUCE",
         deckKey: "traps",
         questionIds: trapIds,
-        shuffleQ: true
+        shuffleQ: true,
+        shuffleOpt: true
       });
     });
 
@@ -1873,8 +1897,60 @@
         title: "Ôn lại các câu làm sai",
         deckKey: "mistakes",
         questionIds: ids,
-        shuffleQ: true
+        shuffleQ: true,
+        shuffleOpt: true
       });
+    });
+
+    // Mobile/Browser Back Gesture (popstate) — step back 1 level instead of exiting app
+    window.addEventListener("popstate", () => {
+      handlingPopState = true;
+      try {
+        const openModalId = ["modal-confirm", "modal-note", "modal-result", "modal-real-exam", "modal-builder", "modal-stats"]
+          .find((id) => !$(id).classList.contains("hidden"));
+        if (openModalId) {
+          if (openModalId === "modal-confirm") pendingConfirmAction = null;
+          closeModal(openModalId);
+          return;
+        }
+        const pane = $("pane-right");
+        if (pane && pane.classList.contains("open")) {
+          closeMobileOmr();
+          return;
+        }
+        if ($("view-exam").classList.contains("active")) {
+          if (session && session.mode === "exam") {
+            pushHistoryGuard("exam-lock");
+            openConfirmModal(
+              "Rời phòng thi?",
+              `Bạn đang trong phòng thi (còn ${formatTime(session.remainingSec)}). Thoát ra hệ thống sẽ lưu nháp để bạn quay lại thi tiếp. Bạn muốn thoát?`,
+              () => {
+                persistDraft();
+                closeMobileOmr();
+                if (document.fullscreenElement) {
+                  try { document.exitFullscreen().catch(() => {}); } catch (_) {}
+                }
+                renderDashboard();
+                switchView("view-dashboard");
+              }
+            );
+            return;
+          }
+          persistDraft();
+          closeMobileOmr();
+          renderDashboard();
+          switchView("view-dashboard");
+          return;
+        }
+        const subViews = ["view-flashcard", "view-theory", "view-traps", "view-mistakes"];
+        if (subViews.some((id) => $(id).classList.contains("active"))) {
+          renderDashboard();
+          switchView("view-dashboard");
+          return;
+        }
+      } finally {
+        handlingPopState = false;
+      }
     });
 
     // Global keyboard shortcuts (guarded against inputs/textareas/selects)
@@ -1965,7 +2041,9 @@
       qScroll.addEventListener("touchstart", (e) => {
         if (!session || anyModalOpen() || (e.touches.length !== 1 && e.touches.length !== 2)) return;
         if (e.target && e.target.closest("input, textarea, select")) return;
-        sx = e.touches[0].clientX;
+        const tx = e.touches[0].clientX;
+        if (tx < 22 || tx > window.innerWidth - 22) return;
+        sx = tx;
         sy = e.touches[0].clientY;
         st = Date.now();
         tracking = true;
