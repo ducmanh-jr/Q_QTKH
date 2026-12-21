@@ -657,6 +657,7 @@ body {
 .question-scroll {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior-x: contain;
   padding: 20px 22px 84px;
 }
 .question-card-wrap {

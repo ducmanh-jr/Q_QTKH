@@ -1963,7 +1963,7 @@
       };
 
       qScroll.addEventListener("touchstart", (e) => {
-        if (!session || anyModalOpen() || e.touches.length !== 1) return;
+        if (!session || anyModalOpen() || (e.touches.length !== 1 && e.touches.length !== 2)) return;
         if (e.target && e.target.closest("input, textarea, select")) return;
         sx = e.touches[0].clientX;
         sy = e.touches[0].clientY;
@@ -1973,7 +1973,7 @@
       }, { passive: true });
 
       qScroll.addEventListener("touchmove", (e) => {
-        if (!tracking || e.touches.length !== 1) return;
+        if (!tracking || (e.touches.length !== 1 && e.touches.length !== 2)) return;
         const dx = e.touches[0].clientX - sx;
         const dy = e.touches[0].clientY - sy;
         if (!locked) {
@@ -2033,6 +2033,64 @@
         }
       }, { passive: true });
       qScroll.addEventListener("touchcancel", resetSwipe, { passive: true });
+
+      // 1b. Desktop/Laptop 2-finger trackpad horizontal swipe (wheel deltaX)
+      let accX = 0;
+      let wheelCooldownUntil = 0;
+      let wheelResetTimer = null;
+      const clearWheelGesture = () => {
+        accX = 0;
+        if (wheelResetTimer) {
+          clearTimeout(wheelResetTimer);
+          wheelResetTimer = null;
+        }
+        resetSwipe();
+      };
+
+      qScroll.addEventListener("wheel", (e) => {
+        if (!session || !$("view-exam").classList.contains("active") || anyModalOpen()) return;
+        if (e.ctrlKey || (e.target && e.target.closest("input, textarea, select"))) return;
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.25 || Math.abs(e.deltaX) < 3) return;
+
+        e.preventDefault();
+        if (Date.now() < wheelCooldownUntil) return;
+
+        accX += e.deltaX;
+        clearTimeout(wheelResetTimer);
+        wheelResetTimer = setTimeout(clearWheelGesture, 180);
+
+        const ids = getFilteredIds(session);
+        const canPrev = session.currentIndex > 0;
+        const canNext = session.currentIndex < ids.length - 1;
+        const allowed = (accX > 0 && canNext) || (accX < 0 && canPrev);
+
+        const card = getCard();
+        if (card) {
+          const offset = Math.max(-44, Math.min(44, allowed ? -accX * 0.45 : -accX * 0.15));
+          card.style.transition = "none";
+          card.style.transform = `translateX(${offset.toFixed(1)}px)`;
+        }
+        if (hintPill) {
+          if (accX >= 18 && canNext) {
+            hintPill.textContent = "Câu tiếp ›";
+            hintPill.classList.remove("hidden");
+          } else if (accX <= -18 && canPrev) {
+            hintPill.textContent = "‹ Câu trước";
+            hintPill.classList.remove("hidden");
+          } else {
+            hintPill.classList.add("hidden");
+          }
+        }
+
+        if (Math.abs(accX) >= 55) {
+          const dir = accX > 0 ? 1 : -1;
+          wheelCooldownUntil = Date.now() + 480;
+          clearWheelGesture();
+          if ((dir > 0 && canNext) || (dir < 0 && canPrev)) {
+            stepQuestion(dir);
+          }
+        }
+      }, { passive: false });
     }
 
     // 2. Swipe left/right to navigate 3D Flashcards; swipe up to mark learned
