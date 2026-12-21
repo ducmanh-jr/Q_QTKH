@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HUCE KHQLQT Studio — Ôn thi Khoa học quản lý quản trị</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=20261221" />
 </head>
 <body>
   <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
@@ -601,18 +601,84 @@
       </div>
     </div>
 
+    <!-- Chest Reward Notification Banner -->
+    <div id="chest-notify" class="chest-notify hidden" role="status" aria-live="polite">
+      <div class="chest-notify-icon" aria-hidden="true">🎁</div>
+      <div class="chest-notify-text">
+        <strong>Bạn đã nhận được một Rương kho báu!</strong>
+        <span id="chest-notify-reason">Hãy mở rương để xem bất ngờ bên trong.</span>
+      </div>
+      <button id="btn-chest-notify-open" class="btn btn-sm chest-notify-btn" type="button">Mở rương</button>
+      <button id="btn-chest-notify-close" class="btn btn-outline btn-xs chest-notify-close" type="button" aria-label="Đóng thông báo">&times;</button>
+    </div>
+
+    <!-- Chest Reward Modal (2D Chest + 2D Paper Sheet) -->
+    <div id="modal-chest" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="chest-modal-title">
+      <div class="modal-backdrop" data-close-modal="modal-chest"></div>
+      <div class="modal-box modal-sm chest-modal-box">
+        <div class="modal-head">
+          <h3 id="chest-modal-title">Rương kho báu phần thưởng</h3>
+          <button class="btn btn-outline btn-xs" type="button" data-close-modal="modal-chest">&times;</button>
+        </div>
+        <div class="modal-body chest-modal-body">
+          <p id="chest-modal-sub" class="chest-modal-sub">Chạm vào rương hoặc nhấn nút bên dưới để mở!</p>
+          <div class="chest-stage">
+            <svg id="chest-svg" width="164" height="138" viewBox="0 0 160 140" class="chest-svg chest-closed-anim" role="button" tabindex="0" aria-label="Mở rương kho báu">
+              <defs>
+                <linearGradient id="chestRayGrad" x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.78" />
+                  <stop offset="100%" stop-color="#fef08a" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <ellipse class="chest-aura" cx="80" cy="84" rx="64" ry="38" fill="#fde68a" opacity="0.55" />
+              <ellipse cx="80" cy="122" rx="48" ry="8" fill="rgba(15, 23, 42, 0.16)" />
+              <polygon id="chest-open-rays" class="chest-open-rays" points="42,72 118,72 142,12 18,12" fill="url(#chestRayGrad)" />
+              <rect x="34" y="70" width="92" height="48" rx="6" fill="#92400e" stroke="#451a03" stroke-width="2.5" />
+              <line x1="35" y1="86" x2="125" y2="86" stroke="#78350f" stroke-width="2" />
+              <line x1="35" y1="102" x2="125" y2="102" stroke="#78350f" stroke-width="2" />
+              <rect x="44" y="70" width="8" height="48" fill="#f59e0b" stroke="#78350f" stroke-width="1.5" />
+              <rect x="108" y="70" width="8" height="48" fill="#f59e0b" stroke="#78350f" stroke-width="1.5" />
+              <rect id="chest-inner-rim" class="chest-inner-rim" x="36" y="68" width="88" height="7" rx="2" fill="#451a03" />
+              <g class="chest-lid-group">
+                <path d="M32 70 C32 42, 46 34, 80 34 C114 34, 128 42, 128 70 Z" fill="#b45309" stroke="#451a03" stroke-width="2.5" />
+                <rect x="44" y="36" width="8" height="34" rx="2" fill="#fbbf24" stroke="#78350f" stroke-width="1.5" />
+                <rect x="108" y="36" width="8" height="34" rx="2" fill="#fbbf24" stroke="#78350f" stroke-width="1.5" />
+                <rect x="30" y="64" width="100" height="8" rx="3" fill="#f59e0b" stroke="#78350f" stroke-width="2" />
+                <rect x="72" y="61" width="16" height="18" rx="3" fill="#fde047" stroke="#78350f" stroke-width="2" />
+                <circle cx="80" cy="69" r="2.5" fill="#451a03" />
+                <rect x="78.8" y="70" width="2.4" height="5" fill="#451a03" />
+              </g>
+            </svg>
+
+            <div id="chest-paper" class="chest-paper hidden">
+              <svg width="24" height="24" viewBox="0 0 24 24" class="chest-paper-corner" aria-hidden="true">
+                <polygon points="0,0 24,24 0,24" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1" />
+                <polygon points="0,0 24,0 24,24" fill="#ffffff" />
+              </svg>
+              <div class="chest-paper-margin" aria-hidden="true"></div>
+              <div class="chest-paper-text">dcm bảo không học đây à ??</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button id="btn-chest-open" class="btn btn-primary" type="button">Mở rương ngay</button>
+          <button id="btn-chest-done" class="btn btn-outline hidden" type="button" data-close-modal="modal-chest">Đóng</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   </div>
 
-  <script defer src="data/questions.js"></script>
-  <script defer src="data/flashcards.js"></script>
-  <script defer src="data/theory.js"></script>
-  <script defer src="js/storage.js"></script>
-  <script defer src="js/search.js"></script>
-  <script defer src="data/fire_lottie.js"></script>
-  <script defer src="js/lottie.min.js"></script>
-  <script defer src="js/effects.js"></script>
-  <script defer src="js/app.js"></script>
+  <script defer src="data/questions.js?v=20261221"></script>
+  <script defer src="data/flashcards.js?v=20261221"></script>
+  <script defer src="data/theory.js?v=20261221"></script>
+  <script defer src="js/storage.js?v=20261221"></script>
+  <script defer src="js/search.js?v=20261221"></script>
+  <script defer src="data/fire_lottie.js?v=20261221"></script>
+  <script defer src="js/lottie.min.js?v=20261221"></script>
+  <script defer src="js/effects.js?v=20261221"></script>
+  <script defer src="js/app.js?v=20261221"></script>
 </body>
 </html>

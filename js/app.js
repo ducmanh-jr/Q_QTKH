@@ -58,6 +58,8 @@
   let autoNextHandle = null;
   let suppressFcClickUntil = 0;
   let handlingPopState = false;
+  let pendingChestKey = null;
+  let chestNotifyTimer = null;
   let noteTargetId = null;
   let lastNavDir = "pop"; // "next" | "prev" | "pop" | "none"
   let lastFeedback = null; // { qId, origKey, isCorrect }
@@ -117,6 +119,73 @@
     el.classList.remove("hidden");
     clearTimeout(toastHandle);
     toastHandle = setTimeout(() => el.classList.add("hidden"), 2400);
+  }
+
+  function triggerChestNotification(key, reasonText) {
+    const st = Storage.load();
+    if (st.chests && st.chests[key]) return;
+    pendingChestKey = key;
+    const notify = $("chest-notify");
+    if (!notify) return;
+    $("chest-notify-reason").textContent = reasonText || "Hãy mở rương để xem bất ngờ bên trong.";
+    notify.classList.remove("hidden");
+    haptic([16, 24, 20]);
+    if (Fx) Fx.burstSparkles(notify, "amber");
+    clearTimeout(chestNotifyTimer);
+    chestNotifyTimer = setTimeout(() => {
+      if (notify && !notify.classList.contains("hidden")) notify.classList.add("hidden");
+    }, 15000);
+  }
+
+  function openChestModal(key) {
+    const k = key || pendingChestKey || "exam5";
+    pendingChestKey = k;
+    const notify = $("chest-notify");
+    if (notify) notify.classList.add("hidden");
+    const svg = $("chest-svg");
+    const paper = $("chest-paper");
+    const btnOpen = $("btn-chest-open");
+    const btnDone = $("btn-chest-done");
+    if (svg) {
+      svg.classList.remove("is-open");
+      svg.classList.add("chest-closed-anim");
+    }
+    if (paper) paper.classList.add("hidden");
+    if (btnOpen) btnOpen.classList.remove("hidden");
+    if (btnDone) btnDone.classList.add("hidden");
+    $("chest-modal-sub").textContent = "Chạm vào rương hoặc nhấn nút bên dưới để mở!";
+    openModal("modal-chest");
+  }
+
+  function revealChestPaper() {
+    const svg = $("chest-svg");
+    const paper = $("chest-paper");
+    if (!svg || svg.classList.contains("is-open")) return;
+    svg.classList.remove("chest-closed-anim");
+    svg.classList.add("is-open");
+    if (paper) paper.classList.remove("hidden");
+    if ($("btn-chest-open")) $("btn-chest-open").classList.add("hidden");
+    if ($("btn-chest-done")) $("btn-chest-done").classList.remove("hidden");
+    $("chest-modal-sub").textContent = "Rương đã mở!";
+    if (pendingChestKey && Storage.markChestOpened) Storage.markChestOpened(pendingChestKey);
+    haptic([20, 35, 25]);
+    if (Fx) {
+      Fx.burstConfetti({ intensity: "high" });
+      Fx.burstSparkles(svg, "amber");
+    }
+  }
+
+  function checkAll4ChaptersChest() {
+    const st = Storage.load();
+    if (st.chests && st.chests.all4ch) return;
+    const masteredSet = new Set(st.masteredQuestions || []);
+    const allDone = ["C1", "C2", "C3", "C4"].every((ch) => {
+      const qs = ALL_QUESTIONS.filter((q) => q.chapter === ch);
+      return qs.length > 0 && qs.every((q) => masteredSet.has(q.id));
+    });
+    if (allDone) {
+      triggerChestNotification("all4ch", "Bạn đã hoàn thành cả 4 chương C1–C4! Hãy mở rương.");
+    }
   }
 
   function haptic(pattern) {
@@ -345,6 +414,8 @@
           </tr>
         `).join("")
       : `<tr><td colspan="4" class="empty-cell">Chưa có lịch sử làm bài. Hãy bắt đầu 1 bài thi thử hoặc luyện tập!</td></tr>`;
+
+    checkAll4ChaptersChest();
   }
 
   // ==================== START SESSION ====================
@@ -885,6 +956,7 @@
         Storage.markMastered(qId);
         if (firstTry) session.streak = (session.streak || 0) + 1;
         haptic([14, 24, 14]);
+        checkAll4ChaptersChest();
       } else {
         Storage.recordMistake(qId);
         session.streak = 0;
@@ -925,6 +997,7 @@
       Storage.markMastered(qId);
       if (firstTry) session.streak = (session.streak || 0) + 1;
       if (Fx) Fx.burstSparkles($("btn-short-known"), "green");
+      checkAll4ChaptersChest();
     } else {
       Storage.recordMistake(qId);
       session.streak = 0;
@@ -1219,6 +1292,12 @@
     } else {
       $("res-score-10").textContent = score10.toFixed(1);
       $("res-total-pct").textContent = `${pct}% đúng`;
+    }
+
+    if (submittedMode === "exam" && score10 >= 5.0) {
+      triggerChestNotification("exam5", `Bạn đạt ${score10.toFixed(1)} điểm Thi thật! Hãy mở rương.`);
+    } else {
+      checkAll4ChaptersChest();
     }
   }
 
@@ -1698,6 +1777,21 @@
       if (fn) fn();
     });
 
+    // Chest notification & modal controls
+    $("btn-chest-notify-open").addEventListener("click", () => openChestModal(pendingChestKey));
+    $("btn-chest-notify-close").addEventListener("click", () => {
+      clearTimeout(chestNotifyTimer);
+      $("chest-notify").classList.add("hidden");
+    });
+    $("btn-chest-open").addEventListener("click", revealChestPaper);
+    $("chest-svg").addEventListener("click", revealChestPaper);
+    $("chest-svg").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.code === "Space") {
+        e.preventDefault();
+        revealChestPaper();
+      }
+    });
+
     // Workspace header & controls
     $("btn-exit-exam").addEventListener("click", () => {
       if (session && session.mode === "exam") {
@@ -1926,7 +2020,7 @@
     window.addEventListener("popstate", () => {
       handlingPopState = true;
       try {
-        const openModalId = ["modal-confirm", "modal-note", "modal-result", "modal-real-exam", "modal-builder", "modal-stats"]
+        const openModalId = ["modal-chest", "modal-confirm", "modal-note", "modal-result", "modal-real-exam", "modal-builder", "modal-stats"]
           .find((id) => !$(id).classList.contains("hidden"));
         if (openModalId) {
           if (openModalId === "modal-confirm") pendingConfirmAction = null;
@@ -1976,7 +2070,7 @@
     // Global keyboard shortcuts (guarded against inputs/textareas/selects)
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        ["modal-real-exam", "modal-stats", "modal-confirm", "modal-note", "modal-builder", "modal-result"].forEach((id) => {
+        ["modal-chest", "modal-real-exam", "modal-stats", "modal-confirm", "modal-note", "modal-builder", "modal-result"].forEach((id) => {
           if (!$(id).classList.contains("hidden")) {
             if (id === "modal-confirm") pendingConfirmAction = null;
             closeModal(id);
@@ -1987,7 +2081,7 @@
       }
       if (e.target && e.target.closest("input, textarea, select")) return;
       if (e.code === "Space" && e.target && e.target.closest("button, a")) return;
-      if (!$("modal-real-exam").classList.contains("hidden") || !$("modal-note").classList.contains("hidden") || !$("modal-builder").classList.contains("hidden") || !$("modal-confirm").classList.contains("hidden") || !$("modal-stats").classList.contains("hidden")) return;
+      if (!$("modal-chest").classList.contains("hidden") || !$("modal-real-exam").classList.contains("hidden") || !$("modal-note").classList.contains("hidden") || !$("modal-builder").classList.contains("hidden") || !$("modal-confirm").classList.contains("hidden") || !$("modal-stats").classList.contains("hidden")) return;
 
       if ($("view-flashcard").classList.contains("active")) {
         if (e.code === "Space") { e.preventDefault(); doFlip(); }
@@ -2037,7 +2131,7 @@
   // ==================== TOUCH SWIPE GESTURES ====================
   function initTouchGestures() {
     const anyModalOpen = () =>
-      ["modal-real-exam", "modal-stats", "modal-confirm", "modal-note", "modal-builder", "modal-result"]
+      ["modal-chest", "modal-real-exam", "modal-stats", "modal-confirm", "modal-note", "modal-builder", "modal-result"]
         .some((id) => !$(id).classList.contains("hidden"));
 
     // 1. Swipe left/right on Question card to switch questions

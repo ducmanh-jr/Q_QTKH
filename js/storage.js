@@ -13,7 +13,8 @@ window.HuceStorage = (function () {
       masteredQuestions: [], // [qId, ...]
       fontSize: "md",        // "sm" | "md" | "lg"
       effectsEnabled: true,
-      autoNext: false
+      autoNext: false,
+      chests: { exam5: false, all4ch: false }
     };
   }
 
@@ -135,6 +136,13 @@ window.HuceStorage = (function () {
     return update((s) => { s.autoNext = Boolean(enabled); });
   }
 
+  function markChestOpened(key) {
+    return update((s) => {
+      if (!s.chests || typeof s.chests !== "object") s.chests = { exam5: false, all4ch: false };
+      s.chests[key] = true;
+    });
+  }
+
   function exportJson() {
     const state = load();
     const payload = {
@@ -173,6 +181,9 @@ window.HuceStorage = (function () {
       if (["sm", "md", "lg"].includes(src.fontSize)) next.fontSize = src.fontSize;
       if (typeof src.effectsEnabled === "boolean") next.effectsEnabled = src.effectsEnabled;
       if (typeof src.autoNext === "boolean") next.autoNext = src.autoNext;
+      if (src.chests && typeof src.chests === "object") {
+        next.chests = Object.assign({ exam5: false, all4ch: false }, src.chests);
+      }
       save(next);
       return { ok: true, message: "Đã khôi phục dữ liệu học tập thành công!" };
     } catch (_) {
@@ -201,6 +212,7 @@ window.HuceStorage = (function () {
     setFontSize,
     setEffectsEnabled,
     setAutoNext,
+    markChestOpened,
     exportJson,
     importJson,
     clearAll
