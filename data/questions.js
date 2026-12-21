@@ -7021,7 +7021,7 @@ window.HUCE_QUESTIONS = [
     "topic": "Môi trường tổ chức - Ngành",
     "question": "Phân tích môi trường ngành nhằm",
     "explanation": "Phân tích môi trường ngành (mô hình 5 lực cạnh tranh của Michael Porter) nhằm giúp doanh nghiệp xác định các áp lực cạnh tranh (đối thủ hiện tại, đối thủ tiềm ẩn, sản phẩm thay thế, khách hàng, nhà cung cấp).",
-    "trapNote": "BẪY ĐỀ 59GP: Nhiều AI chọn A (áp lực cạnh tranh), nhưng tờ ôn 59GP khoanh D ('nhận diện đối thủ cạnh tranh').",
+    "trapNote": "Tờ ôn 59GP trang 13 từng khoanh D (nhận diện đối thủ cạnh tranh), nhưng đáp án chuẩn giáo trình & đề thi HUCE là A (xác định các áp lực cạnh tranh).",
     "quirkNote": "ĐÃ SỬA TỪ TỜ ÔN 59GP: Tờ ôn 59GP trang 13 khoanh D (nhận diện đối thủ cạnh tranh — chỉ là 1 phần), còn chuẩn giáo trình & đề thi HUCE là A (xác định các áp lực cạnh tranh).",
     "type": "mcq",
     "options": [
