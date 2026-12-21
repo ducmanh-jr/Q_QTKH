@@ -1,4 +1,4 @@
-// Tự động tạo từ ngân hàng HUCE (224 câu gốc + 25 câu Chương 4 bám sát vở ghi)
+// Khoa học quản lý quản trị (HUCE) — 249 câu hỏi chuẩn (224 câu gốc + 25 câu Chương 4)
 window.HUCE_QUESTIONS = [
   {
     "id": "OTS-01",
@@ -383,9 +383,9 @@ window.HUCE_QUESTIONS = [
     "chapter": "C2",
     "topic": "Cơ cấu tổ chức - Ma trận",
     "question": "Cơ cấu dưới đây phức tạp và không bền vững, tạo ra các xung đột, mệnh lệnh song hành dẫn đến khả năng thống nhất mệnh lệnh",
-    "explanation": "Đặc điểm này thuộc cơ cấu ma trận, không phải cơ cấu khung hay phi chính thức. Do không có đáp án đúng nên chọn \"Cả 3 ý đều sai\".",
+    "explanation": "Cơ cấu ma trận có nhược điểm phức tạp, không bền vững, dễ phát sinh xung đột và mệnh lệnh song hành (hai tuyến chỉ huy) làm giảm khả năng thống nhất mệnh lệnh.",
     "trapNote": "",
-    "quirkNote": "Dị bản ngân hàng đề onthisinhvien: Dù có lựa chọn 'Cơ cấu theo kiểu ma trận', đáp án hệ thống chấm là 'Cả 3 ý đã cho đều sai' (có thể do câu gốc thiếu chữ 'giảm/mất' trước 'khả năng thống nhất mệnh lệnh' hoặc lỗi bộ key trên web).",
+    "quirkNote": "ĐÃ SỬA TỪ KEY HỆ THỐNG LỖI: Đề gốc in thiếu chữ \"giảm/mất\" trước \"khả năng thống nhất mệnh lệnh\" nên onthisinhvien chấm D (Cả 3 ý sai); về bản chất đây là đặc trưng của B (Cơ cấu theo kiểu ma trận).",
     "type": "mcq",
     "options": [
       {
@@ -405,8 +405,8 @@ window.HUCE_QUESTIONS = [
         "text": "Cả 3 ý đã cho đều sai"
       }
     ],
-    "correctKey": "D",
-    "correctText": "Cả 3 ý đã cho đều sai"
+    "correctKey": "B",
+    "correctText": "Cơ cấu theo kiểu ma trận"
   },
   {
     "id": "OTS-13",
@@ -417,9 +417,9 @@ window.HUCE_QUESTIONS = [
     "chapter": "C2",
     "topic": "Cơ cấu tổ chức - Hạn chế chuyên gia",
     "question": "Cơ cấu dưới đây hạn chế việc sử dụng các chuyên gia, đòi hỏi nhà quản lý cấp cao phải có kiến thức toàn diện",
-    "explanation": "Theo đáp án của đề, đây là phương án đúng. Tuy nhiên về lý thuyết, cơ cấu trực tuyến mới là loại ít sử dụng chuyên gia nhất.",
+    "explanation": "Mô tả \"hạn chế việc sử dụng các chuyên gia, đòi hỏi nhà quản lý cấp cao phải có kiến thức toàn diện\" là nhược điểm của Cơ cấu tổ chức kiểu trực tuyến. Vì A, B, C không có phương án này nên đáp án chuẩn là D.",
     "trapNote": "",
-    "quirkNote": "CẢNH BÁO DỊ BẢN CỰC QUAN TRỌNG: Về mặt lý thuyết chuẩn HUCE, mô tả 'hạn chế việc sử dụng các chuyên gia, đòi hỏi nhà quản lý cấp cao phải có kiến thức toàn diện' là nhược điểm của CƠ CẤU TRỰC TUYẾN. Tuy nhiên trên onthisinhvien, Câu 13 chấm 'Cơ cấu theo kiểu trực tuyến chức năng' (vì không có đáp án trực tuyến riêng lẻ), còn Câu 33 cùng đề lại chấm 'Cơ cấu tổ chức theo kiểu chức năng'.",
+    "quirkNote": "ĐÃ SỬA TỪ KEY HỆ THỐNG LỖI: Hệ thống onthisinhvien chấm nhầm A (Trực tuyến chức năng) do thiếu phương án Trực tuyến; về bản chất học thuật phải là D (Cả 3 ý đã cho đều sai).",
     "type": "mcq",
     "options": [
       {
@@ -439,8 +439,8 @@ window.HUCE_QUESTIONS = [
         "text": "Cả 3 ý đã cho đều sai"
       }
     ],
-    "correctKey": "A",
-    "correctText": "Cơ cấu theo kiểu trực tuyến chức năng"
+    "correctKey": "D",
+    "correctText": "Cả 3 ý đã cho đều sai"
   },
   {
     "id": "OTS-14",
@@ -1097,9 +1097,9 @@ window.HUCE_QUESTIONS = [
     "chapter": "C2",
     "topic": "Cơ cấu tổ chức - Hạn chế chuyên gia",
     "question": "Cơ cấu dưới đây hạn chế việc sử dụng các chuyên gia, đòi hỏi nhà quản lý cấp cao phải có kiến thức toàn diện:",
-    "explanation": "Đây là đáp án theo đề. Tuy nhiên về lý thuyết, cơ cấu chức năng lại sử dụng nhiều chuyên gia, nên đáp án này có thể có sai sót.",
+    "explanation": "Nhược điểm hạn chế sử dụng chuyên gia và đòi hỏi nhà quản lý cấp cao có kiến thức toàn diện thuộc về Cơ cấu tổ chức kiểu trực tuyến (A).",
     "trapNote": "",
-    "quirkNote": "DỊ BẢN NGÂN HÀNG ĐỀ: Câu 33 có đủ đáp án 'Cơ cấu theo kiểu trực tuyến' (đúng về mặt học thuật) nhưng hệ thống onthisinhvien lại chấm key là 'Cơ cấu tổ chức theo kiểu chức năng'. Xem thêm OTS-13.",
+    "quirkNote": "ĐÃ SỬA TỪ KEY HỆ THỐNG LỖI: Hệ thống onthisinhvien chấm nhầm D (Cơ cấu chức năng — trái ngược hoàn toàn lý thuyết); đáp án chuẩn HUCE là A (Cơ cấu theo kiểu trực tuyến).",
     "type": "mcq",
     "options": [
       {
@@ -1119,8 +1119,8 @@ window.HUCE_QUESTIONS = [
         "text": "Cơ cấu tổ chức theo kiểu chức năng"
       }
     ],
-    "correctKey": "D",
-    "correctText": "Cơ cấu tổ chức theo kiểu chức năng"
+    "correctKey": "A",
+    "correctText": "Cơ cấu theo kiểu trực tuyến"
   },
   {
     "id": "OTS-34",
@@ -3647,9 +3647,9 @@ window.HUCE_QUESTIONS = [
     "chapter": "C1",
     "topic": "Phương pháp quản lý - Tâm lý giáo dục",
     "question": "Phương pháp chủ thể quản lý tác động vào nhu cầu, tâm tư, tình Cảm của đối tượng quản lý nhằm nâng cao tính tự giác, tinh thần trách Nhiệm và khơi dậy lòng nhiệt tình trong thực hiện nhiệm vụ của đối tượng Quản lý",
-    "explanation": "Bản in ngân hàng đề đánh dấu (*) ở C, nhưng nội dung câu hỏi định nghĩa đúng phương pháp tâm lý, giáo dục (B).",
+    "explanation": "Nội dung câu hỏi trích nguyên văn định nghĩa Phương pháp tâm lý, giáo dục (tác động vào nhận thức, tâm tư, tình cảm, nâng cao tính tự giác và nhiệt tình).",
     "trapNote": "",
-    "quirkNote": "LỖI IN ẤN NGÂN HÀNG ĐỀ: Câu 323 mô tả nguyên văn 'tác động vào nhu cầu, tâm tư, tình cảm... nâng cao tính tự giác, tinh thần trách nhiệm và khơi dậy lòng nhiệt tình' (= B. Phương pháp tâm lý, giáo dục), nhưng bản in lại bôi đậm nghiêng nhầm thành C. Phương pháp hành chính!",
+    "quirkNote": "ĐÃ SỬA TỪ KEY IN LỖI: Bản in 328 câu đánh dấu nhầm (*) ở C (Phương pháp hành chính); đáp án đúng chuẩn học thuật HUCE là B (Phương pháp tâm lý, giáo dục).",
     "type": "mcq",
     "options": [
       {
@@ -3669,8 +3669,8 @@ window.HUCE_QUESTIONS = [
         "text": "Phương pháp ra quyết định trong quản lý"
       }
     ],
-    "correctKey": "C",
-    "correctText": "Phương pháp hành chính trong quản lý"
+    "correctKey": "B",
+    "correctText": "Phương pháp tâm lý, giáo dục trong quản lý"
   },
   {
     "id": "PB-324",
@@ -4639,7 +4639,7 @@ window.HUCE_QUESTIONS = [
     "question": "Công việc thuê mướn, đào tạo và huấn luyện nhân viên thuộc chức năng nào của nhà quản trị?",
     "explanation": "Theo đáp án khoanh trên đề kiểm tra 59GP HUCE, hoạt động tuyển dụng, đào tạo và huấn luyện để phát triển nhân viên được xếp vào chức năng Lãnh đạo.",
     "trapNote": "",
-    "quirkNote": "",
+    "quirkNote": "LƯU Ý HỌC THUẬT: Tờ 59GP khoanh C (Lãnh đạo) vì trong 4 đáp án không có \"Tổ chức\" (chỉ có \"Phát triển tổ chức\"). Tuy nhiên theo chuẩn giáo trình Robbins/Koontz, tuyển dụng và sắp xếp nhân sự thuộc chức năng Tổ chức (Organizing / Staffing).",
     "type": "mcq",
     "options": [
       {
@@ -7020,9 +7020,9 @@ window.HUCE_QUESTIONS = [
     "chapter": "C1",
     "topic": "Môi trường tổ chức - Ngành",
     "question": "Phân tích môi trường ngành nhằm",
-    "explanation": "Theo đáp án khoanh trên đề 59GP trang 13: D. nhận diện đối thủ cạnh tranh.",
+    "explanation": "Phân tích môi trường ngành (mô hình 5 lực cạnh tranh của Michael Porter) nhằm giúp doanh nghiệp xác định các áp lực cạnh tranh (đối thủ hiện tại, đối thủ tiềm ẩn, sản phẩm thay thế, khách hàng, nhà cung cấp).",
     "trapNote": "BẪY ĐỀ 59GP: Nhiều AI chọn A (áp lực cạnh tranh), nhưng tờ ôn 59GP khoanh D ('nhận diện đối thủ cạnh tranh').",
-    "quirkNote": "",
+    "quirkNote": "ĐÃ SỬA TỪ TỜ ÔN 59GP: Tờ ôn 59GP trang 13 khoanh D (nhận diện đối thủ cạnh tranh — chỉ là 1 phần), còn chuẩn giáo trình & đề thi HUCE là A (xác định các áp lực cạnh tranh).",
     "type": "mcq",
     "options": [
       {
@@ -7042,8 +7042,8 @@ window.HUCE_QUESTIONS = [
         "text": "nhận diện đối thủ cạnh tranh"
       }
     ],
-    "correctKey": "D",
-    "correctText": "nhận diện đối thủ cạnh tranh"
+    "correctKey": "A",
+    "correctText": "giúp doanh nghiệp xác định các áp lực cạnh tranh,"
   },
   {
     "id": "PS-C3-47",
