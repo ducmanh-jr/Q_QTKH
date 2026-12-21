@@ -26,6 +26,8 @@ window.HuceEffects = (function () {
   let heroHeight = 0;
 
   let rippleBound = false;
+  let fireAnim = null;
+  let fireContainer = null;
 
   const CONFETTI_COLORS = [
     "#1d4ed8", // royal blue
@@ -517,6 +519,63 @@ window.HuceEffects = (function () {
     startHeroLoop();
   }
 
+  function initFireBadge(containerEl) {
+    if (!containerEl || !window.lottie || !window.HUCE_FIRE_LOTTIE) return;
+    if (fireAnim && fireContainer === containerEl) {
+      if (isEnabled()) fireAnim.play();
+      else fireAnim.pause();
+      return;
+    }
+    if (fireAnim) {
+      try { fireAnim.destroy(); } catch (_) {}
+      fireAnim = null;
+    }
+    containerEl.innerHTML = "";
+    fireContainer = containerEl;
+    fireAnim = window.lottie.loadAnimation({
+      container: containerEl,
+      renderer: "svg",
+      loop: true,
+      autoplay: isEnabled(),
+      animationData: window.HUCE_FIRE_LOTTIE
+    });
+  }
+
+  function burstEmbers(targetEl, tier) {
+    if (!isEnabled() || !targetEl || !targetEl.getBoundingClientRect) return;
+    const rect = targetEl.getBoundingClientRect();
+    if (!rect.width && !rect.height) return;
+    ensureFxCanvas();
+    const cx = rect.left + 16;
+    const cy = rect.top + rect.height * 0.45;
+    const palettes = {
+      1: ["#fbbf24", "#f59e0b", "#fef08a"],
+      2: ["#f97316", "#ea580c", "#fde047"],
+      3: ["#ef4444", "#dc2626", "#fb923c"],
+      4: ["#2563eb", "#7c3aed", "#bae6fd"]
+    };
+    const pal = palettes[tier] || palettes[1];
+    const count = tier >= 4 ? 26 : tier === 3 ? 20 : tier === 2 ? 14 : 8;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI / 2) + (Math.random() - 0.5) * 1.4;
+      const spd = 1.6 + Math.random() * (2.2 + tier * 0.6);
+      particles.push({
+        kind: "dot",
+        x: cx + (Math.random() - 0.5) * 18,
+        y: cy + (Math.random() - 0.5) * 8,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 2.2 + Math.random() * (1.8 + tier * 0.5),
+        color: pal[Math.floor(Math.random() * pal.length)],
+        gravity: -0.02,
+        drag: 0.96,
+        life: 0,
+        maxLife: 24 + Math.random() * 20
+      });
+    }
+    startFxLoop();
+  }
+
   // Re-evaluate reduced motion dynamically if OS preference changes
   if (reducedMotionMQ.addEventListener) {
     reducedMotionMQ.addEventListener("change", applyBodyClass);
@@ -531,6 +590,8 @@ window.HuceEffects = (function () {
     syncFromStorage,
     burstConfetti,
     burstSparkles,
+    burstEmbers,
+    initFireBadge,
     floatPopup,
     attachTilt,
     initGlobalRipple,

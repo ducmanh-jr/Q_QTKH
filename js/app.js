@@ -552,11 +552,16 @@
 
     const streakEl = $("streak-badge");
     if (streakEl) {
-      const showStreak = session.mode === "practice" && (session.streak || 0) >= 2;
+      const stCount = session.streak || 0;
+      const showStreak = session.mode === "practice" && stCount >= 2;
       streakEl.classList.toggle("hidden", !showStreak);
       if (showStreak) {
-        streakEl.textContent = `🔥 Chuỗi ${session.streak}`;
-        streakEl.classList.toggle("hot", session.streak >= 5);
+        const tier = stCount >= 15 ? 4 : stCount >= 10 ? 3 : stCount >= 5 ? 2 : 1;
+        streakEl.classList.remove("tier-1", "tier-2", "tier-3", "tier-4");
+        streakEl.classList.add(`tier-${tier}`);
+        const textEl = $("streak-text");
+        if (textEl) textEl.textContent = `Chuỗi ${stCount}`;
+        if (Fx && Fx.initFireBadge) Fx.initFireBadge($("streak-lottie"));
       }
     }
 
@@ -793,14 +798,29 @@
       if (targetBtn) {
         if (lastFeedback.isCorrect) {
           Fx.burstSparkles(targetBtn, "green");
-          if (session.mode === "practice" && session.streak >= 3) {
-            Fx.floatPopup(targetBtn, `🔥 Combo x${session.streak}!`, "amber");
-            Fx.burstConfetti({ intensity: "mini" });
+          const stCount = session.streak || 0;
+          if (session.mode === "practice" && stCount >= 2) {
+            const tier = stCount >= 15 ? 4 : stCount >= 10 ? 3 : stCount >= 5 ? 2 : 1;
+            const milestoneMsg = stCount === 15
+              ? "⚡ Chuỗi 15 — BẤT BẠI!"
+              : stCount === 10
+                ? "🔥 Chuỗi 10 — Đỏ rực!"
+                : stCount === 5
+                  ? "🔥 Chuỗi 5 — Bùng cháy!"
+                  : stCount >= 3
+                    ? `🔥 Combo x${stCount}!`
+                    : "+1 Chính xác!";
+            const popTone = tier >= 4 ? "blue" : tier >= 2 ? "amber" : "green";
+            Fx.floatPopup(targetBtn, milestoneMsg, popTone);
+            if (stCount === 5 || stCount === 10 || stCount >= 15) {
+              Fx.burstConfetti({ intensity: stCount >= 10 ? "medium" : "mini" });
+            }
             const streakBadge = $("streak-badge");
             if (streakBadge) {
               streakBadge.classList.remove("pop");
               void streakBadge.offsetWidth;
               streakBadge.classList.add("pop");
+              if (Fx.burstEmbers) Fx.burstEmbers(streakBadge, tier);
             }
           } else {
             Fx.floatPopup(targetBtn, "+1 Chính xác!", "green");
